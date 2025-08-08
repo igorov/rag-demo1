@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+langchain_openai
+langchain_core
+langchain-nvidia-ai-endpoints
+langchain
+python-dotenv
+pydantic
+langchain-qdrant
