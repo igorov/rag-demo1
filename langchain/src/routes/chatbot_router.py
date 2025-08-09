@@ -1,6 +1,9 @@
 from fastapi import APIRouter
 from src.controller.chatbot_controller import ChatbotController
 from src.entities.chatbot_entities import ChatbotRequest
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["chatbot"])
 
@@ -9,6 +12,7 @@ chatbot_controller = ChatbotController()
 
 @router.post("/chatbot", summary="Process chatbot question")
 async def chatbot_endpoint(request: ChatbotRequest):
+    logger.info(f"Received request: {request}")
     return await chatbot_controller.process_chatbot_request(request)
 
 @router.get("/chatbot/history", summary="Get chat history")

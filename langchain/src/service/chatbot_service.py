@@ -10,8 +10,19 @@ from langchain_core.messages import (
 )
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder, HumanMessagePromptTemplate
 from langchain_core.runnables.history import RunnableWithMessageHistory
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.output_parsers import StrOutputParser
+from langchain_openai import OpenAIEmbeddings
 from pydantic import BaseModel, Field
+from langchain_qdrant import QdrantVectorStore
+from qdrant_client import QdrantClient
+import logging
 
+logger = logging.getLogger(__name__)
+
+def format_docs(docs):
+    """Función para formatear los documentos recuperados"""
+    return "\n\n".join(doc.page_content for doc in docs)
 
 class ChatbotService:
     def __init__(self):
@@ -20,10 +31,22 @@ class ChatbotService:
         qdrant_key = os.getenv('QDRANT_KEY')
         collection_name = os.getenv('QDRANT_COLLECTION_NAME')
         
+        # Configurar embeddings
+        embeddings = OpenAIEmbeddings()
+        
+        # Configurar cliente Qdrant
+        if qdrant_url:
+            client = QdrantClient(
+                url=qdrant_url,
+                api_key=qdrant_key
+            )
+        else:
+            client = QdrantClient(":memory:")  # Cliente en memoria para pruebas
+        
         self.qdrant_store = QdrantVectorStore(
-            url=qdrant_url,
-            api_key=qdrant_key,
-            collection_name=collection_name
+            client=client,
+            collection_name=collection_name,
+            embedding=embeddings
         )
 
         # Crear el retriever
@@ -46,15 +69,16 @@ class ChatbotService:
         self.chain = (
             {"context": retriever | format_docs, "question": RunnablePassthrough()}
             | prompt
-            | llm
+            | self.llm
             | StrOutputParser()
         )
 
     async def process_question(self, question: str, user: str) -> Dict[str, Any]:
         """Procesa una pregunta del usuario y mantiene el historial de conversación"""
+        logger.info(f"Processing question: {question}")
         try:
             response = await self.chain.ainvoke(question)
-            
+            logger.info(f"Response: {response}")
             return {
                 "user": user,
                 "question": question,
@@ -64,6 +88,7 @@ class ChatbotService:
             }
             
         except Exception as e:
+            logger.error(f"Error processing question: {str(e)}")
             return {
                 "user": user,
                 "question": question,

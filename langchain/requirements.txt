@@ -7,3 +7,5 @@ langchain
 python-dotenv
 pydantic
 langchain-qdrant
+qdrant-client
+langchain-community
